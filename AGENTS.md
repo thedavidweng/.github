@@ -95,6 +95,16 @@ with that tag.
 - Repository settings it needs: "Allow auto-merge" on, and "Allow GitHub
   Actions to create and approve pull requests" on when the branch requires a
   review.
+- Public repositories also need a repository Actions policy that allows
+  `pull_request_target`. Since 2026-12-02 GitHub blocks that event on public
+  repositories by default, and the caller then ends in `startup_failure`.
+  Add one policy named "Allow pull_request_target for metadata-only
+  workflows" (`POST /repos/{owner}/{repo}/actions/policies`, enforcement
+  `active`, rule `restrict_action_events` listing every supported event)
+  whose `workflow_path` includes only the metadata-only workflows that use
+  the event: `.github/workflows/dependabot-automerge.yml`, plus `cla.yml` in
+  CLA repositories and the label or triage workflows that never check out PR
+  code. Private repositories are not affected.
 
 Native auto-merge does not wait for review bots. A CodeRabbit or Kilo finding
 on a Dependabot PR does not block the merge by itself, so check open
