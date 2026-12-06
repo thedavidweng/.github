@@ -81,17 +81,8 @@ copy `templates/dependabot-automerge.yml` from this repository to
 with the full commit SHA of a published tag of this repository and `vX`
 with that tag.
 
-- Eligible: semver patch and minor updates of any dependency (production,
-  development or indirect), and GitHub Actions pin refreshes.
-- Left for review: majors, unclassified updates, the deny list
-  (`googleapis/release-please-action`, `dependabot/fetch-metadata`) and any
-  ecosystem the repository passes in `skip-ecosystems`.
-- Token: `GITHUB_TOKEN` only, never a PAT.
-- It approves the PR when a review is required, then enables GitHub's native
-  auto-merge (`--squash --match-head-commit`). GitHub merges only after every
-  required status check passes.
-- It does nothing when the base branch has no required status checks, because
-  auto-merge would then merge immediately.
+Eligibility, the deny list, token handling and the required-check guard live in the [reusable workflow](.github/workflows/dependabot-automerge.yml).
+
 - Repository settings it needs: "Allow auto-merge" on, and "Allow GitHub
   Actions to create and approve pull requests" on when the branch requires a
   review.
@@ -155,6 +146,4 @@ Per-type differences:
 ## Releases
 
 Repositories that use release-please call `.github/workflows/release-please.yml`
-from this repository. It mints a token from the `thedavidweng-release`
-GitHub App (`vars.RELEASE_APP_ID`, `secrets.RELEASE_APP_PRIVATE_KEY`), so
-release PRs and tags trigger CI and release workflows. Do not add PATs.
+from this repository. Use the GitHub App credentials required by that workflow, not a PAT.
