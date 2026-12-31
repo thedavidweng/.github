@@ -6,7 +6,7 @@ Shared GitHub Actions workflows for thedavidweng's repositories.
 
 | Event | What runs |
 | --- | --- |
-| Pull request | The fast lane. The full lane too, when a file that matches `full-paths` changed. Nothing, when only documentation or comments changed. |
+| Pull request | The fast lane. The full lane too, when a file that matches `full-paths` changed. Nothing, when only documentation or comments changed. List documentation and workflow files that a test reads in `code-paths`. |
 | Push to `main` | Nothing for a merged pull request. The fast lane for a direct push. |
 | Schedule, manual run | Both lanes. A scheduled run stops early when the last one passed on the same commit. |
 

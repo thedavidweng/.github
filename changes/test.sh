@@ -11,14 +11,14 @@ printf 'package a\n\n// old\nfunc F() int { return 1 }\n' >a.go
 printf 'package a\n\n/*\nint x;\n*/\nimport "C"\n' >c.go
 printf 'fn f() {} // old\n' >a.rs
 printf 'x = 1  # old\n' >a.py
-echo a | tee docs/a.md pkg/data.md go.sum .github/workflows/ci.yml .github/workflows/other.yml >/dev/null
+echo a | tee docs/a.md docs/a.json docs/cli.md pkg/data.md go.sum .github/workflows/ci.yml .github/workflows/other.yml >/dev/null
 git add . && git commit -qm base
 base=$(git rev-parse HEAD)
 
 expect() {
   local want=$1 name=$2 got
   git add . && git commit -qm "$name"
-  got=$(FULL_PATHS='(^|/)go\.sum$' WORKFLOW_REF='o/r/.github/workflows/ci.yml@refs/heads/main' bash "$classify" "$base" HEAD 2>/dev/null | cut -d= -f2 | paste -sd' ' -)
+  got=$(FULL_PATHS='(^|/)go\.sum$' CODE_PATHS='^docs/cli\.md$' WORKFLOW_REF='o/r/.github/workflows/ci.yml@refs/heads/main' bash "$classify" "$base" HEAD 2>/dev/null | cut -d= -f2 | paste -sd' ' -)
   git reset -q --hard "$base"
   [ "$got" = "$want" ] || { echo "FAIL $name: want '$want', got '$got'"; exit 1; }
 }
@@ -29,6 +29,8 @@ sed -i.bak 's/return 1/return 2/' a.go && rm ./*.bak; expect "true false" "code"
 printf '//go:build linux\n\n%s\n' "$(cat a.go)" >a.go; expect "true false" "build constraint"
 sed -i.bak 's/int x/int y/' c.go && rm ./*.bak; expect "true false" "cgo preamble"
 printf '/// doc\nfn f() {} // old\n' >a.rs; expect "true false" "rust doc comment"
+echo b >docs/cli.md; expect "true false" "documentation that a test reads"
+echo b >docs/a.json; expect "true false" "data under docs"
 echo b >pkg/data.md; expect "true false" "markdown outside docs"
 git rm -q a.py; expect "true false" "deleted source"
 echo b >go.sum; expect "true true" "full path"

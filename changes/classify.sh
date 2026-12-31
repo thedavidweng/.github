@@ -6,9 +6,10 @@
 set -euo pipefail
 
 base=$1 head=$2
-docs='^[^/]+\.md$|^docs/|(^|/)(LICENSE|NOTICE|AGENTS\.md)$|^\.editorconfig$|^\.github/([^/]+$|ISSUE_TEMPLATE/)'
+docs='^[^/]+\.md$|^docs/.*\.(md|png|jpe?g|gif|svg|webp)$|(^|/)(LICENSE|NOTICE|AGENTS\.md)$|^\.editorconfig$|^\.github/([^/]+$|ISSUE_TEMPLATE/)'
 [ -z "${DOCS_PATHS:-}" ] || docs+="|$DOCS_PATHS"
 full="${FULL_PATHS:-}"
+code="${CODE_PATHS:-}"
 own_workflow=${WORKFLOW_REF:-}
 own_workflow=${own_workflow%@*}
 own_workflow=.github/workflows/${own_workflow##*/}
@@ -35,6 +36,9 @@ while IFS=$'\t' read -r status file; do
   if [ -n "$full" ] && [[ $file =~ $full ]] || [ "$file" = "$own_workflow" ]; then
     is_code=true is_full=true
     echo "full: $file" >&2
+  elif [ -n "$code" ] && [[ $file =~ $code ]]; then
+    is_code=true
+    echo "code: $file" >&2
   elif [[ $file == .github/workflows/* || $file =~ $docs ]]; then
     echo "docs or metadata: $file" >&2
   elif [ "$is_code" = true ]; then
