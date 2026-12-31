@@ -64,6 +64,9 @@ runs:
         # The checkout does not keep its credentials, and a private repository needs them.
         fetch() { git -c credential.helper='!gh auth git-credential' fetch --quiet --no-tags "$@"; }
 
+        workflow=${WORKFLOW_REF%@*}
+        last_run() { gh api "repos/$GITHUB_REPOSITORY/actions/workflows/${workflow##*/}/runs?per_page=1&$1" --jq '.workflow_runs[0] | "\(.conclusion) \(.head_sha)"'; }
+
         # A failed command fails this step. Its outputs stay empty, so every job runs.
         case "$GITHUB_EVENT_NAME" in
           pull_request)
@@ -75,8 +78,8 @@ runs:
             head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq 'map(select(.merged_at))[0].head.sha // ""')
             tree=""
             [ -z "$head" ] || tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)
-            if [ "$tree" = "$(git rev-parse "$GITHUB_SHA^{tree}")" ]; then
-              nothing "the pull request already ran these checks on the same files"
+            if [ "$tree" = "$(git rev-parse "$GITHUB_SHA^{tree}")" ] && [ "$(last_run "event=pull_request&head_sha=$head")" = "success $head" ]; then
+              nothing "this workflow passed on the same files in the pull request"
             elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null || fetch --depth=1 origin "$BEFORE"; then
               bash "$CLASSIFY" "$BEFORE" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
             else
@@ -84,9 +87,7 @@ runs:
             fi
             ;;
           schedule)
-            workflow=${WORKFLOW_REF%@*}
-            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/${workflow##*/}/runs?event=schedule&status=completed&per_page=1" --jq '.workflow_runs[0] | "\(.conclusion) \(.head_sha)"')
-            if [ "$last" = "success $GITHUB_SHA" ]; then
+            if [ "$(last_run "event=schedule&status=completed")" = "success $GITHUB_SHA" ]; then
               nothing "the last full run passed on this commit"
             else
               everything "scheduled"
