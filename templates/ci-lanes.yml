@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read # Find the last scheduled run that passed.
+      actions: read # Find the last run of this workflow.
       pull-requests: read # Find the pull request of a pushed commit.
     outputs:
       code: ${{ steps.changes.outputs.code }}
@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
-      actions: read # Find the last scheduled run that passed.
+      actions: read # Find the last run of this workflow.
       issues: write # Open and close the failure issue.
     steps:
       - uses: thedavidweng/.github/full-run-report@<sha>
