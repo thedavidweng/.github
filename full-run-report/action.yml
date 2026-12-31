@@ -1,0 +1,47 @@
+name: Report the full run
+description: >-
+  Open an issue when a scheduled full run fails, and close it when a later one
+  passes. Use it in a last job that needs every other job, with `if: always()`
+  and `issues: write`.
+
+inputs:
+  needs:
+    description: The `needs` context as JSON.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Update the issue
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NEEDS: ${{ inputs.needs }}
+        TITLE: "Full run fails: ${{ github.workflow }}"
+      run: |
+        set -euo pipefail
+        run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        issue=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title --jq '.[] | select(.title == env.TITLE) | .number' | head -1)
+        failed=$(jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | "- `\(.key)`: \(.value.result)"' <<<"$NEEDS")
+
+        if [ -z "$failed" ]; then
+          [ -z "$issue" ] || gh issue close "$issue" -R "$GITHUB_REPOSITORY" --comment "Passed on ${GITHUB_SHA:0:7}: $run"
+          exit 0
+        fi
+
+        workflow=${GITHUB_WORKFLOW_REF%@*}
+        passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/${workflow##*/}/runs?event=schedule&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""')
+        body="The full run failed on ${GITHUB_SHA:0:7}: $run
+
+        $failed"
+        [ -z "$passed" ] || body+="
+
+        Changes since the last pass: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$passed...$GITHUB_SHA"
+        if [ -n "$issue" ]; then
+          gh issue comment "$issue" -R "$GITHUB_REPOSITORY" --body "$body"
+        else
+          gh label create ready-for-agent -R "$GITHUB_REPOSITORY" --description "Fully specified, ready for an autonomous agent" 2>/dev/null || true
+          gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --label ready-for-agent --body "$body
+
+        Find the cause and fix it. If a test fails at random, remove the cause or delete the test. Do not add a retry. This issue closes when a full run passes."
+        fi

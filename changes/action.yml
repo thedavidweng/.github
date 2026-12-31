@@ -1,0 +1,79 @@
+name: Detect changes
+description: >-
+  Decide how much CI a run needs. `code` is false when only documentation,
+  repository metadata or comments changed, or when the same code already passed.
+  `full` is true for scheduled and manual runs, and when a file that matches
+  `full-paths` changed.
+
+inputs:
+  full-paths:
+    description: Extended regular expression. A changed file that matches needs the full run.
+    default: ""
+  docs-paths:
+    description: Extended regular expression of more files that no test reads.
+    default: ""
+
+outputs:
+  code:
+    value: ${{ steps.classify.outputs.code }}
+  full:
+    value: ${{ steps.classify.outputs.full }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install difftastic
+      if: github.event_name == 'pull_request' || github.event_name == 'push'
+      shell: bash
+      env:
+        VERSION: 0.72.0
+        SHA256: 27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4
+      run: |
+        set -euo pipefail
+        archive="$RUNNER_TEMP/difft.tar.gz"
+        curl -fsSL --retry 3 -o "$archive" "https://github.com/Wilfred/difftastic/releases/download/$VERSION/difft-$VERSION-x86_64-unknown-linux-musl.tar.gz"
+        echo "$SHA256  $archive" | sha256sum --check --quiet
+        tar -xzf "$archive" -C "$RUNNER_TEMP" difft
+
+    - name: Classify
+      id: classify
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        FULL_PATHS: ${{ inputs.full-paths }}
+        DOCS_PATHS: ${{ inputs.docs-paths }}
+        WORKFLOW_REF: ${{ github.workflow_ref }}
+        BEFORE: ${{ github.event.before }}
+        CLASSIFY: ${{ github.action_path }}/classify.sh
+      run: |
+        set -euo pipefail
+        export DIFFT="$RUNNER_TEMP/difft"
+        everything() { printf 'code=true\nfull=true\n' >>"$GITHUB_OUTPUT"; echo "Full run: $1"; }
+        nothing() { printf 'code=false\nfull=false\n' >>"$GITHUB_OUTPUT"; echo "Nothing to run: $1"; }
+
+        case "$GITHUB_EVENT_NAME" in
+          pull_request)
+            # The checkout is the merge commit; its first parent is the current base.
+            git rev-parse --quiet --verify "$GITHUB_SHA^1" >/dev/null || git fetch --quiet --no-tags --depth=2 origin "$GITHUB_SHA"
+            bash "$CLASSIFY" "$GITHUB_SHA^1" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
+            ;;
+          push)
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq 'map(select(.merged_at)) | length')" != 0 ]; then
+              nothing "the pull request already ran these checks"
+            elif git fetch --quiet --no-tags --depth=1 origin "$BEFORE"; then
+              bash "$CLASSIFY" "$BEFORE" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
+            else
+              everything "the previous commit is not available"
+            fi
+            ;;
+          schedule)
+            workflow=${WORKFLOW_REF%@*}
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/${workflow##*/}/runs?event=schedule&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""')
+            if [ "$passed" = "$GITHUB_SHA" ]; then
+              nothing "the last full run passed on this commit"
+            else
+              everything "scheduled"
+            fi
+            ;;
+          *) everything "$GITHUB_EVENT_NAME" ;;
+        esac
