@@ -17,13 +17,21 @@ own_workflow=.github/workflows/${own_workflow##*/}
 # Languages where difftastic separates comments from code.
 source='\.(go|py|rs|swift|c|h|cc|cpp|hpp|m|mm|cs|js|jsx|mjs|cjs|ts|tsx|mts|cts)$'
 # Comments that a compiler, linter or test runner reads.
-directive='//(go:|export |line )|\+build|nolint|Output:|^.///|^.\s*//!|swift-tools-version|@ts-|@jsx|@vitest|@jest|eslint|oxlint|biome-|prettier-ignore|istanbul|v8 ignore|webpack|@vite|type:|noqa|pragma|pylint|ruff:|mypy:|/// script|coding[:=]|clang-format|NOLINT|sourceMappingURL|^.#!'
+directive='//(go:|export |line )|\+build|nolint|^.\s*//[/!]|swift-tools-version|@ts-|@jsx|@vitest|@jest|eslint|oxlint|biome-|prettier-ignore|istanbul|v8 ignore|webpack|@vite|type:|noqa|pragma|pylint|ruff:|mypy:|/// script|coding[:=]|clang-format|NOLINT|sourceMappingURL|^.#!'
 
 only_comments() {
-  local file=$1 dir
+  local file=$1 dir executed
   [[ $file =~ $source ]] || return 1
+  [ -z "$(git diff --summary "$base" "$head" -- "$file")" ] || return 1 # A mode change.
+  # Files where a comment is C code, expected output or a documentation test.
+  case "$file" in
+    *_test.go) executed='"C"|[Oo]utput:' ;;
+    *.go) executed='"C"' ;;
+    *.rs) executed='```|~~~|//[/!]     |/\*[*!]' ;;
+    *) executed='' ;;
+  esac
   # Not `grep -q`: it can stop the pipe early, and pipefail would hide the match.
-  ! git show "$head:$file" | grep '^import "C"' >/dev/null || return 1
+  [ -z "$executed" ] || ! { git show "$base:$file" && git show "$head:$file"; } | grep -E "$executed" >/dev/null || return 1
   ! git diff --unified=0 "$base" "$head" -- "$file" | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ' | grep -E "$directive" >/dev/null || return 1
   dir=$(mktemp -d)
   git show "$base:$file" >"$dir/old.${file##*.}"

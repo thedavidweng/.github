@@ -21,7 +21,7 @@ runs:
       run: |
         set -euo pipefail
         run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-        issue=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title --jq '.[] | select(.title == env.TITLE) | .number' | head -1)
+        issue=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --limit 1000 --json number,title --jq '.[] | select(.title == env.TITLE) | .number' | head -1)
         failed=$(jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | "- `\(.key)`: \(.value.result)"' <<<"$NEEDS")
 
         if [ -z "$failed" ]; then

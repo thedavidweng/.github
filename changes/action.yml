@@ -61,16 +61,23 @@ runs:
           exit 0
         fi
 
+        # The checkout does not keep its credentials, and a private repository needs them.
+        fetch() { git -c credential.helper='!gh auth git-credential' fetch --quiet --no-tags "$@"; }
+
+        # A failed command fails this step. Its outputs stay empty, so every job runs.
         case "$GITHUB_EVENT_NAME" in
           pull_request)
             # The checkout is the merge commit; its first parent is the current base.
-            git rev-parse --quiet --verify "$GITHUB_SHA^1" >/dev/null || git fetch --quiet --no-tags --depth=2 origin "$GITHUB_SHA"
+            git rev-parse --quiet --verify "$GITHUB_SHA^1" >/dev/null || fetch --depth=2 origin "$GITHUB_SHA"
             bash "$CLASSIFY" "$GITHUB_SHA^1" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
             ;;
           push)
-            if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq 'map(select(.merged_at)) | length')" != 0 ]; then
-              nothing "the pull request already ran these checks"
-            elif git fetch --quiet --no-tags --depth=1 origin "$BEFORE"; then
+            head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq 'map(select(.merged_at))[0].head.sha // ""')
+            tree=""
+            [ -z "$head" ] || tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)
+            if [ "$tree" = "$(git rev-parse "$GITHUB_SHA^{tree}")" ]; then
+              nothing "the pull request already ran these checks on the same files"
+            elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null || fetch --depth=1 origin "$BEFORE"; then
               bash "$CLASSIFY" "$BEFORE" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
             else
               everything "the previous commit is not available"
@@ -78,8 +85,8 @@ runs:
             ;;
           schedule)
             workflow=${WORKFLOW_REF%@*}
-            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/${workflow##*/}/runs?event=schedule&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""')
-            if [ "$passed" = "$GITHUB_SHA" ]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/${workflow##*/}/runs?event=schedule&status=completed&per_page=1" --jq '.workflow_runs[0] | "\(.conclusion) \(.head_sha)"')
+            if [ "$last" = "success $GITHUB_SHA" ]; then
               nothing "the last full run passed on this commit"
             else
               everything "scheduled"
