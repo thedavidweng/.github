@@ -1,8 +1,9 @@
 name: Mirror to Codeberg
 
 # Reusable workflow. Pushes the default branch and all tags of the calling
-# repository to codeberg.org/thedavidweng/<repo>. Other branches stay on
-# GitHub: Codeberg asks projects not to spend its storage on unused refs.
+# repository to codeberg.org/thedavidweng/<repo>, and removes tags deleted on
+# GitHub. Other branches are not mirrored: Codeberg asks projects not to spend
+# its storage on unused refs.
 #
 # Caller:
 #
@@ -36,6 +37,8 @@ permissions: {}
 jobs:
   mirror:
     name: Mirror
+    # Forks inherit the caller but have no Codeberg token.
+    if: github.repository_owner == 'thedavidweng'
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
@@ -58,7 +61,7 @@ jobs:
           set -euo pipefail
           git remote add codeberg "https://thedavidweng:${CODEBERG_TOKEN}@codeberg.org/thedavidweng/${REPO}.git"
           for attempt in 1 2 3 4; do
-            if git push --force codeberg "refs/remotes/origin/$BRANCH:refs/heads/$BRANCH" 'refs/tags/*:refs/tags/*'; then
+            if git push --force --prune codeberg "refs/remotes/origin/$BRANCH:refs/heads/$BRANCH" 'refs/tags/*:refs/tags/*'; then
               exit 0
             fi
             echo "push failed (attempt $attempt)"
