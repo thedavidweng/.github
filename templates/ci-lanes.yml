@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 9 * * *" # Pick a different minute in each repository.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }} # A push must not cancel a scheduled run.
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # Find the last scheduled run that passed.
+      pull-requests: read # Find the pull request of a pushed commit.
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+      full: ${{ steps.changes.outputs.full }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changes
+        uses: thedavidweng/.github/changes@<sha>
+        with:
+          full-paths: (^|/)(go\.sum|Makefile)$|^packaging/
+
+  # `!cancelled()` and `!= 'false'` run the job when `changes` itself fails.
+  # Without them a failure skips the job, and a skipped job satisfies a required check.
+  test:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - run: echo "Lint, unit tests, one platform"
+
+  package:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.full != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - run: echo "Other platforms, packaging, sanitizers, end-to-end tests"
+
+  report:
+    needs: [changes, test, package]
+    if: ${{ always() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      actions: read # Find the last scheduled run that passed.
+      issues: write # Open and close the failure issue.
+    steps:
+      - uses: thedavidweng/.github/full-run-report@<sha>
+        with:
+          needs: ${{ toJSON(needs) }}

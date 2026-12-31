@@ -72,6 +72,39 @@ Video files render as a player and take no alt text. If some uploads fail,
 `gh` still creates or updates the PR with the rest and exits non-zero, so
 check the exit status.
 
+## Tests and CI
+
+A test earns its place only when it fails for a product bug that no cheaper
+test catches. The suite may shrink. It must not grow by habit.
+
+Before you add a test:
+
+- Read the tests that already cover the behavior. Extend one of them first.
+- For a bug fix, keep one test that fails without the fix, in the lowest layer
+  that shows the bug.
+- Name the wrong implementation that the test would catch. If you cannot, do
+  not add it. A new function alone does not need a test.
+
+Do not write tests that:
+
+- read documentation, manifests, lockfiles, workflows or source text and check
+  strings in them
+- repeat a constant, a default or a mock's own answer
+- run the compiler, linter or formatter to prove its configuration works
+- repeat a case that differs only in a literal
+
+When you change a behavior, delete the tests it makes obsolete in the same PR.
+Report the number of tests added and removed in the PR.
+
+Flaky tests: fix the cause or delete the test the first time it fails at
+random. Do not add retries, longer sleeps or skips.
+
+Slow tests: a test that needs a browser, a simulator, a container, another
+platform or more than a few seconds goes in the full lane. The
+[CI lanes](README.md#ci-lanes) decide when each lane runs. A failed full run
+opens a `ready-for-agent` issue. Fix that issue before you start new work in
+the repository.
+
 ## Dependabot
 
 Every repository with Dependabot uses the same auto-merge workflow:

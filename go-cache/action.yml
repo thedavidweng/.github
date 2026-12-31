@@ -1,0 +1,38 @@
+name: Go cache
+description: >-
+  Restore Go modules, build output and test results. Go reruns only the packages
+  whose compiled code, or files read by their tests, changed. Runs on the default
+  branch save a new cache; other runs only read. Set `cache: false` on setup-go,
+  because its key changes only with go.sum and keeps old test results.
+
+runs:
+  using: composite
+  steps:
+    - id: go
+      shell: bash
+      run: |
+        set -euo pipefail
+        # An Xcode update can leave stale cgo objects.
+        image=${ImageOS:-}
+        [ "$RUNNER_OS" != macOS ] || image+="-${ImageVersion:-}"
+        {
+          echo "build=$(go env GOCACHE)"
+          echo "modules=$(go env GOMODCACHE)"
+          echo "key=go-$RUNNER_OS-$RUNNER_ARCH-$image-$(go env GOVERSION)-$GITHUB_WORKFLOW-$GITHUB_JOB"
+        } >>"$GITHUB_OUTPUT"
+    - if: github.ref_name == github.event.repository.default_branch
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.go.outputs.build }}
+          ${{ steps.go.outputs.modules }}
+        key: ${{ steps.go.outputs.key }}-${{ github.run_id }}
+        restore-keys: ${{ steps.go.outputs.key }}-
+    - if: github.ref_name != github.event.repository.default_branch
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.go.outputs.build }}
+          ${{ steps.go.outputs.modules }}
+        key: ${{ steps.go.outputs.key }}-${{ github.run_id }}
+        restore-keys: ${{ steps.go.outputs.key }}-
