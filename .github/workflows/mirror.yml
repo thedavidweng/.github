@@ -2,7 +2,8 @@ name: Mirror to Codeberg
 
 # Reusable workflow. Pushes the default branch and all tags of the calling
 # repository to codeberg.org/thedavidweng/<repo>, and removes tags deleted on
-# GitHub. Other branches are left alone: Codeberg asks projects not to spend its storage on unused refs.
+# GitHub. Other branches are not mirrored: Codeberg asks projects not to spend
+# its storage on unused refs.
 #
 # Caller:
 #
