@@ -1,0 +1,67 @@
+name: Mirror to Codeberg
+
+# Reusable workflow. Pushes the default branch and all tags of the calling
+# repository to codeberg.org/thedavidweng/<repo>. Other branches stay on
+# GitHub: Codeberg asks projects not to spend its storage on unused refs.
+#
+# Caller:
+#
+#   on:
+#     push:
+#       branches: [main]
+#       tags: ["v*"]
+#     workflow_dispatch:
+#
+#   concurrency:
+#     group: mirror-to-codeberg # parallel pushes race on Codeberg's ref locks
+#     cancel-in-progress: false
+#
+#   jobs:
+#     mirror:
+#       permissions:
+#         contents: read
+#       uses: thedavidweng/.github/.github/workflows/mirror.yml@SHA # vX
+#       secrets:
+#         codeberg-token: ${{ secrets.CODEBERG_TOKEN }}
+
+on:
+  workflow_call:
+    secrets:
+      codeberg-token:
+        description: Codeberg token with write access to the mirror repository
+        required: true
+
+permissions: {}
+
+jobs:
+  mirror:
+    name: Mirror
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Not the event's commit: re-running an old run would move the mirror back.
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Push default branch and tags to Codeberg
+        env:
+          CODEBERG_TOKEN: ${{ secrets.codeberg-token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          set -euo pipefail
+          git remote add codeberg "https://thedavidweng:${CODEBERG_TOKEN}@codeberg.org/thedavidweng/${REPO}.git"
+          for attempt in 1 2 3 4; do
+            if git push --force codeberg "refs/remotes/origin/$BRANCH:refs/heads/$BRANCH" 'refs/tags/*:refs/tags/*'; then
+              exit 0
+            fi
+            echo "push failed (attempt $attempt)"
+            sleep $((attempt * 15))
+          done
+          exit 1
