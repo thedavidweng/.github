@@ -87,7 +87,7 @@ permissions: {}
 jobs:
   release-please:
     name: Release Please
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 10
     # Everything below uses the App token, so the job's GITHUB_TOKEN needs nothing.
     permissions: {}
