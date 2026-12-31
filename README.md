@@ -12,4 +12,6 @@ Shared GitHub Actions workflows for thedavidweng's repositories.
 
 `changes` makes the decision. `full-run-report` opens a `ready-for-agent` issue when a scheduled run fails and closes it when a later one passes. Copy [templates/ci-lanes.yml](templates/ci-lanes.yml).
 
+`go-cache` keeps Go test results between runs, so a pull request tests only the packages it affects.
+
 Test the decision with `bash changes/test.sh`. It needs [difftastic](https://difftastic.wilfred.me.uk).
