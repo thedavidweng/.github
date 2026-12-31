@@ -12,10 +12,13 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
+        # An Xcode update can leave stale cgo objects.
+        image=${ImageOS:-}
+        [ "$RUNNER_OS" != macOS ] || image+="-${ImageVersion:-}"
         {
           echo "build=$(go env GOCACHE)"
           echo "modules=$(go env GOMODCACHE)"
-          echo "key=go-$RUNNER_OS-$RUNNER_ARCH-${ImageOS:-}-$(go env GOVERSION)-$GITHUB_WORKFLOW-$GITHUB_JOB"
+          echo "key=go-$RUNNER_OS-$RUNNER_ARCH-$image-$(go env GOVERSION)-$GITHUB_WORKFLOW-$GITHUB_JOB"
         } >>"$GITHUB_OUTPUT"
     - if: github.ref_name == github.event.repository.default_branch
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
