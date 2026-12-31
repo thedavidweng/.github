@@ -41,7 +41,14 @@ only_comments() {
 
 is_code=false is_full=false
 while IFS=$'\t' read -r status file; do
-  if [ -n "$full" ] && [[ $file =~ $full ]] || [ "$file" = "$own_workflow" ]; then
+  if [ "$file" = "$own_workflow" ]; then
+    is_code=true is_full=true
+    echo "full: $file" >&2
+  elif [ "$is_full" = true ]; then
+    break
+  elif [ "$status" = M ] && only_comments "$file"; then
+    echo "comments only: $file" >&2
+  elif [ -n "$full" ] && [[ $file =~ $full ]]; then
     is_code=true is_full=true
     echo "full: $file" >&2
   elif [ -n "$code" ] && [[ $file =~ $code ]]; then
@@ -49,10 +56,6 @@ while IFS=$'\t' read -r status file; do
     echo "code: $file" >&2
   elif [[ $file == .github/workflows/* || $file =~ $docs ]]; then
     echo "docs or metadata: $file" >&2
-  elif [ "$is_code" = true ]; then
-    :
-  elif [ "$status" = M ] && only_comments "$file"; then
-    echo "comments only: $file" >&2
   else
     is_code=true
     echo "code: $file" >&2

@@ -8,6 +8,7 @@ git config user.name test
 git config user.email test@example.com
 mkdir -p docs pkg .github/workflows
 printf 'package a\n\n// old\nfunc F() int { return 1 }\n' >a.go
+cp a.go a_windows.go
 printf 'package a\n\n/*\nint x;\n*/\nimport "C"\n' >c.go
 printf 'package a\n\nimport (\n\t/*\n\tint x;\n\t*/\n\t"C"\n)\n' >grouped.go
 printf 'package a\n\nfunc ExampleF() {\n\t// Unordered output:\n\t// 1\n}\n' >a_test.go
@@ -22,7 +23,7 @@ base=$(git rev-parse HEAD)
 expect() {
   local want=$1 name=$2 got
   git add . && git commit -qm "$name"
-  got=$(FULL_PATHS='(^|/)go\.sum$' CODE_PATHS='^docs/cli\.md$' WORKFLOW_REF='o/r/.github/workflows/ci.yml@refs/heads/main' bash "$classify" "$base" HEAD 2>/dev/null | cut -d= -f2 | paste -sd' ' -)
+  got=$(FULL_PATHS='(^|/)go\.sum$|_windows\.go$' CODE_PATHS='^docs/cli\.md$' WORKFLOW_REF='o/r/.github/workflows/ci.yml@refs/heads/main' bash "$classify" "$base" HEAD 2>/dev/null | cut -d= -f2 | paste -sd' ' -)
   git reset -q --hard "$base"
   [ "$got" = "$want" ] || { echo "FAIL $name: want '$want', got '$got'"; exit 1; }
 }
@@ -41,6 +42,8 @@ echo b >docs/cli.md; expect "true false" "documentation that a test reads"
 echo b >docs/a.json; expect "true false" "data under docs"
 echo b >pkg/data.md; expect "true false" "markdown outside docs"
 git rm -q a.py; expect "true false" "deleted source"
+sed -i.bak 's/old/new/' a_windows.go && rm ./*.bak; expect "false false" "comment in a full path"
+sed -i.bak 's/return 1/return 2/' a_windows.go && rm ./*.bak; expect "true true" "code in a full path"
 echo b >go.sum; expect "true true" "full path"
 echo b >.github/workflows/ci.yml; expect "true true" "own workflow"
 echo ok
