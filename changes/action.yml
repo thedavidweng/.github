@@ -51,6 +51,12 @@ runs:
         everything() { printf 'code=true\nfull=true\n' >>"$GITHUB_OUTPUT"; echo "Full run: $1"; }
         nothing() { printf 'code=false\nfull=false\n' >>"$GITHUB_OUTPUT"; echo "Nothing to run: $1"; }
 
+        # A tag push reaches this action when a release workflow calls CI.
+        if [ "$GITHUB_REF_TYPE" = tag ]; then
+          everything "tag"
+          exit 0
+        fi
+
         case "$GITHUB_EVENT_NAME" in
           pull_request)
             # The checkout is the merge commit; its first parent is the current base.
