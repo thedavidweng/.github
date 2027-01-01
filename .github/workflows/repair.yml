@@ -44,7 +44,8 @@ jobs:
           RUN_ID: ${{ inputs.run-id }}
         run: |
           set -euo pipefail
-          if [ -n "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/fix/full-run-" --jq '.[].ref')" ]; then
+          open=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/fix/full-run-" --jq '.[].ref')
+          if [ -n "$open" ]; then
             echo "::error::A fix/full-run- branch is waiting for review. Merge or delete it first."
             exit 1
           fi
@@ -159,10 +160,17 @@ jobs:
             git -c core.hooksPath=/dev/null -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet --message "fix: repair the failed full run"
             git -c credential.helper='!gh auth git-credential' push --quiet origin "$branch"
             workflow=${WORKFLOW_REF%@*}
-            gh workflow run "${workflow##*/}" -R "$GITHUB_REPOSITORY" --ref "$branch"
+            workflow=${workflow##*/}
+            # The run executes code that nobody has reviewed, so it must not reach a secret.
+            if grep -qE 'secrets|id-token: write' ".github/workflows/$workflow"; then
+              checks="No run started on the branch, because $workflow uses secrets."
+            else
+              gh workflow run "$workflow" -R "$GITHUB_REPOSITORY" --ref "$branch"
+              checks="A full run started on the branch."
+            fi
             result="Proposed fix: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$DEFAULT_BRANCH...$branch?expand=1
 
-          A full run started on the branch. Review the change before you open the pull request."
+          $checks Review the change before you open the pull request."
           fi
           {
             echo "$result"

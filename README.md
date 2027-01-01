@@ -14,7 +14,7 @@ Shared GitHub Actions workflows for thedavidweng's repositories.
 
 Require `CI Gate` in branch protection. It fails when any job fails, and it reports on every pull request, which a skipped matrix job does not.
 
-`repair.yml` runs after a failed scheduled run in a public repository. A free [OpenCode](https://opencode.ai/docs/console/models) model reads the failed logs, looks for the cause and tests a fix. The model's job has a read-only token and no secrets. A second job pushes the patch to `fix/full-run-<run id>`, starts a full run there and comments on the issue. A person reviews the change and opens the pull request. No new attempt starts while such a branch exists.
+`repair.yml` runs after a failed scheduled run in a public repository. A free [OpenCode](https://opencode.ai/docs/console/models) model reads the failed logs, looks for the cause and tests a fix. The model's job has a read-only token and no secrets. A second job pushes the patch to `fix/full-run-<run id>`, starts a full run there and comments on the issue. It starts no run when the CI workflow uses secrets or `id-token: write`, because nobody has reviewed the code yet. A person reviews the change and opens the pull request. No new attempt starts while such a branch exists.
 
 Free models change without notice. Use one that the OpenCode privacy list does not mark as training on your data.
 
