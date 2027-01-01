@@ -57,6 +57,21 @@ jobs:
     steps:
       - run: echo "Other platforms, packaging, sanitizers, end-to-end tests"
 
+  # The one required check for branch protection.
+  ci-gate:
+    name: CI Gate
+    if: always()
+    needs: [changes, test, package]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Require every job that ran to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [ "$result" = success ] || [ "$result" = skipped ] || exit 1; done
+
   report:
     needs: [changes, test, package]
     if: ${{ always() && github.event_name == 'schedule' }}
@@ -69,3 +84,13 @@ jobs:
       - uses: thedavidweng/.github/full-run-report@<sha>
         with:
           needs: ${{ toJSON(needs) }}
+
+  # Public repositories only. Proposes a fix on a branch. It never merges.
+  repair:
+    needs: [changes, test, package, report]
+    if: ${{ !cancelled() && github.event_name == 'schedule' && contains(needs.*.result, 'failure') }}
+    permissions:
+      contents: write # Push the branch.
+      actions: write # Read the failed logs and start CI on the branch.
+      issues: write # Comment on the failure issue.
+    uses: thedavidweng/.github/.github/workflows/repair.yml@<sha>
