@@ -14,7 +14,7 @@ Shared GitHub Actions workflows for thedavidweng's repositories.
 
 Require `CI Gate` in branch protection. It fails when any job fails, and it reports on every pull request, which a skipped matrix job does not.
 
-The `repair` job lets a free model propose a fix after a failed scheduled run in a public repository. See [ci-repair-action](https://github.com/thedavidweng/ci-repair-action).
+The `repair` job lets a free model propose a fix after a failed scheduled run in a public repository. See [free-agent-action](https://github.com/thedavidweng/free-agent-action).
 
 `go-cache` keeps Go test results between runs, so `go test ./...` runs only the packages a pull request affects. Go never reuses results when `-count=1` is set or no package is named.
 
